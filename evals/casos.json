@@ -1,5 +1,24 @@
 [
   {
+    "id": "observacao-em-uma-unidade",
+    "entrada": "Boa noite! Queria 2 x-burger e 1 coca lata. Entrega na rua das Flores 123, apto 4, centro. Pago no pix. Obs: um dos burgers sem cebola. Meu nome é Ana, tel 11 90000-0000",
+    "esperado": {
+      "itens": [
+        { "nome": "x-burger", "quantidade": 2, "observacao": "um dos burgers sem cebola" },
+        { "nome": "coca lata", "quantidade": 1, "observacao": null }
+      ]
+    }
+  },
+  {
+    "id": "observacoes-abreviadas-por-unidade",
+    "entrada": "3 x-burger: 1 s/ cebola, 2 c/ bacon",
+    "esperado": {
+      "itens": [
+        { "nome": "x-burger", "quantidade": 3, "observacao": "1 sem cebola, 2 com bacon" }
+      ]
+    }
+  },
+  {
     "id": "simples-pix",
     "entrada": "Oi, quero 2 x-burger e uma coca lata. Rua das Flores 123, apto 4. Pago no pix. Meu nome é Ana",
     "esperado": {

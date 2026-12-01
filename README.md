@@ -70,7 +70,7 @@ Cada chamada tem timeout de 20s e **no máximo 1 retry** em falhas transitórias
 
 ## Avaliação
 
-A suíte (`evals/casos.json`) contém ~24 mensagens anonimizadas (LGPD) com o resultado esperado, incluindo casos difíceis: abreviações (`2x xtudo`), itens sem quantidade, endereço incompleto, quantidade por extenso e mensagens sem forma de pagamento.
+A suíte (`evals/casos.json`) contém 26 mensagens anonimizadas com o resultado esperado, incluindo abreviações, endereço incompleto, quantidade por extenso e observações que indicam quantas unidades do item recebem cada personalização.
 
 ```bash
 npm run eval      # roda a suíte de avaliação (chama a API; precisa de chave)
@@ -83,7 +83,7 @@ npm test          # suíte unitária — não chama API nenhuma
 O relatório traz o **acerto geral campo a campo**, o **acerto por campo** e a
 lista de **casos com divergência**.
 
-**Resultado do eval** (`GEMINI_MODEL=gemini-flash-lite-latest`, 24 casos):
+**Resultado histórico** (`GEMINI_MODEL=gemini-flash-lite-latest`, 24 casos, antes da checagem de observações por item):
 
 - **Acerto geral (campo a campo): 95.5%**
 - **Casos 100% corretos: 19/24 (79.2%)**

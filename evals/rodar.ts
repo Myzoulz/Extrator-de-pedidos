@@ -58,13 +58,20 @@ function itensOk(
   const restantes = (obtidos ?? []).map((i) => ({
     nome: normalizar(i.nome),
     quantidade: i.quantidade,
+    observacao: i.observacao,
   }));
-  for (const esperado of esperados) {
+  const porDetalhe = [...esperados].sort((a, b) => {
+    const detalhes = (item: ItemEsperado) =>
+      Number(item.observacao !== undefined) + Number(item.quantidade !== undefined);
+    return detalhes(b) - detalhes(a);
+  });
+  for (const esperado of porDetalhe) {
     const alvo = normalizar(esperado.nome);
     const indice = restantes.findIndex(
       (o) =>
         o.nome === alvo &&
-        (esperado.quantidade === undefined || o.quantidade === esperado.quantidade),
+        (esperado.quantidade === undefined || o.quantidade === esperado.quantidade) &&
+        (esperado.observacao === undefined || iguais(esperado.observacao, o.observacao)),
     );
     if (indice === -1) return false;
     restantes.splice(indice, 1);

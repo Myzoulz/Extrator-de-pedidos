@@ -62,4 +62,21 @@ describe("compararCaso", () => {
     );
     expect(comparacoes[0].ok).toBe(true);
   });
+
+  it("exige o alcance da observação na mesma linha da quantidade total", () => {
+    const item = { nome: "x-burger", quantidade: 2, observacao: "um dos burgers sem cebola" };
+    const esperado = { itens: [item] };
+
+    expect(compararCaso(esperado, { ...pedidoBase, itens: [item] }))
+      .toEqual([{ campo: "itens", ok: true }]);
+    expect(compararCaso(esperado, { ...pedidoBase, itens: [{ ...item, observacao: "sem cebola" }] }))
+      .toEqual([{ campo: "itens", ok: false }]);
+    expect(compararCaso(esperado, {
+      ...pedidoBase,
+      itens: [
+        { ...item, quantidade: 1, observacao: "sem cebola" },
+        { ...item, quantidade: 1, observacao: null },
+      ],
+    })).toEqual([{ campo: "itens", ok: false }]);
+  });
 });

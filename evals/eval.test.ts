@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { getProvedor } from "@/lib/provedores";
 import { rodarEvals } from "./rodar";
 
-const provedor = (process.env.LLM_PROVIDER ?? "anthropic").toLowerCase();
+const provedor = getProvedor().nome;
 const temChave =
-  provedor === "gemini" || provedor === "google"
+  provedor === "gemini"
     ? Boolean(process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY)
     : Boolean(process.env.ANTHROPIC_API_KEY);
 

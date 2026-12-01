@@ -8,11 +8,10 @@ export { NOME_TOOL, SYSTEM_PROMPT } from "./tipos";
 
 let cache: ProvedorExtracao | null = null;
 
-/** Provedor selecionado via `LLM_PROVIDER` (padrão: anthropic). */
 export function getProvedor(): ProvedorExtracao {
   if (cache) return cache;
 
-  const escolhido = (process.env.LLM_PROVIDER ?? "anthropic").toLowerCase();
+  const escolhido = (process.env.LLM_PROVIDER ?? "gemini").toLowerCase();
   switch (escolhido) {
     case "anthropic":
       cache = criarProvedorAnthropic();

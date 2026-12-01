@@ -6,7 +6,7 @@ A extração é feita com **tool use forçado**: o modelo sempre chama uma únic
 
 ## Provedores
 
-Dá para usar **Google Gemini (grátis)** ou **Anthropic**, escolhido por `LLM_PROVIDER` no `.env.local`. O schema Zod é convertido no formato de cada um automaticamente:
+Dá para usar **Google Gemini (grátis)** ou **Anthropic**, escolhido por `LLM_PROVIDER` no `.env.local`. Quando a variável está ausente, o app usa Gemini. O schema Zod é convertido no formato de cada um automaticamente:
 
 - **Gemini** (`@google/genai`): `parametersJsonSchema` no formato OpenAPI 3.0 + `toolConfig.functionCallingConfig.mode = ANY` com `allowedFunctionNames: ["registrar_pedido"]`.
 - **Anthropic** (`@anthropic-ai/sdk`): `tools` + `tool_choice: { type: "tool", name: "registrar_pedido" }`.

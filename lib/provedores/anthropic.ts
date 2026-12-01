@@ -13,7 +13,7 @@ import {
 const TIMEOUT_MS = Number(process.env.EXTRACT_TIMEOUT_MS ?? 20_000);
 
 export function criarProvedorAnthropic(): ProvedorExtracao {
-  const modelo = process.env.ANTHROPIC_MODEL ?? "claude-3-5-haiku-latest";
+  const modelo = process.env.ANTHROPIC_MODEL ?? "claude-haiku-5-5";
   let cliente: Anthropic | null = null;
 
   function getCliente(): Anthropic {
@@ -55,7 +55,8 @@ export function criarProvedorAnthropic(): ProvedorExtracao {
       );
 
       const bloco = resposta.content.find(
-        (c): c is Anthropic.Messages.ToolUseBlock => c.type === "tool_use",
+        (c): c is Anthropic.Messages.ToolUseBlock =>
+          c.type === "tool_use" && c.name === NOME_TOOL,
       );
       if (!bloco) {
         throw new SaidaInvalidaError(

@@ -173,6 +173,51 @@ npm run eval
 Remove-Item Env:EVAL_CASO
 ```
 
+## PostgreSQL local
+
+O banco da fila roda em um contêiner separado, disponível em
+`127.0.0.1:5433`. Defina uma senha local em `EXTRATOR_POSTGRES_PASSWORD`
+no `.env.local` e preencha `DATABASE_URL` no formato
+`postgresql://extrator:<senha>@127.0.0.1:5433/extrator`.
+
+```bash
+docker compose --env-file .env.local up -d --wait postgres
+docker compose --env-file .env.local exec postgres psql -U extrator -d extrator -c "\dt extrator.*"
+```
+
+Na primeira inicialização do volume, o PostgreSQL aplica a migração que
+cria `lotes`, `trabalhos` e `lote_trabalhos`. O volume `postgres_dados`
+guarda os dados entre reinícios.
+
+### Enviar um lote
+
+`POST /api/lotes` recebe uma origem e até 100 mensagens com IDs estáveis:
+
+```json
+{
+  "origem": "formulario",
+  "mensagens": [
+    { "idMensagem": "msg-123", "texto": "2 x-burger e uma coca lata" }
+  ]
+}
+```
+
+Após salvar os trabalhos pendentes no banco, a rota retorna `202` com
+`id` do lote, `totalMensagens` e o cabeçalho `Location` com o caminho de
+consulta. Repetir a mesma origem e ID com o mesmo
+texto reutiliza o trabalho existente. Texto diferente com a mesma chave
+retorna `409` e cancela a gravação de todo o lote.
+
+`GET /api/lotes/[id]` retorna os trabalhos na ordem do envio e a contagem
+em `porEstado` para `pendente`, `processando`, `concluido` e `falha`. Para
+testar as duas rotas no PowerShell com o app rodando:
+
+```powershell
+$corpo = '{"origem":"formulario","mensagens":[{"idMensagem":"msg-123","texto":"2 x-burger e uma coca lata"}]}'
+$lote = Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/lotes -ContentType 'application/json' -Body $corpo
+Invoke-RestMethod -Uri "http://localhost:3000/api/lotes/$($lote.id)"
+```
+
 ## Estrutura
 
 ```

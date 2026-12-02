@@ -1,0 +1,22 @@
+name: extrator-llm
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: extrator
+      POSTGRES_USER: extrator
+      POSTGRES_PASSWORD: ${EXTRATOR_POSTGRES_PASSWORD:?Defina EXTRATOR_POSTGRES_PASSWORD no arquivo .env.local}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres_dados:/var/lib/postgresql/data
+      - ./supabase/migrations/20261202000000_cria_fila_de_lotes.sql:/docker-entrypoint-initdb.d/001_cria_fila_de_lotes.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "extrator", "-d", "extrator"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres_dados:

@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { pedidoSchema } from "@/schemas/pedido";
-import { ProvedorError, SaidaInvalidaError } from "@/lib/erros";
+import { CredencialProvedorError, ProvedorError, SaidaInvalidaError } from "@/lib/erros";
 import { schemaDaTool } from "./schema-json";
 import {
   DESCRICAO_TOOL,
@@ -19,7 +19,7 @@ export function criarProvedorAnthropic(): ProvedorExtracao {
   function getCliente(): Anthropic {
     const apiKey = process.env.ANTHROPIC_API_KEY;
     if (!apiKey) {
-      throw new ProvedorError(
+      throw new CredencialProvedorError(
         "ANTHROPIC_API_KEY não configurada. Defina a variável no .env.local.",
       );
     }
@@ -94,6 +94,26 @@ export function criarProvedorAnthropic(): ProvedorExtracao {
         erro instanceof Anthropic.APIConnectionTimeoutError ||
         erro instanceof Anthropic.APIConnectionError
       );
+    },
+
+    esperaParaReagendar(erro) {
+      if (!(erro instanceof Anthropic.APIError)) return null;
+      if (erro.status !== 408 && !this.ehErroTransitorio(erro)) return null;
+      if (erro.headers?.get("x-should-retry") === "false") return null;
+      if (/enforced_spend_limit_reached/i.test(erro.message)) return null;
+
+      const retryAfter = erro.headers?.get("retry-after");
+      const espera = retryAfter ? Math.ceil(Number(retryAfter) * 1000) : 0;
+      return Number.isSafeInteger(espera) && espera >= 0 ? espera : 0;
+    },
+
+    pausaParaFila(erro) {
+      if (erro instanceof CredencialProvedorError || (erro instanceof Anthropic.APIError && (
+        erro.status === 401 || erro.status === 403
+      ))) {
+        return { motivo: "credencial_invalida", esperaMs: null };
+      }
+      return null;
     },
 
     comoFalha(erro) {

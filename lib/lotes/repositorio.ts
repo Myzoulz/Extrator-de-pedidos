@@ -1,5 +1,6 @@
-import { Pool } from "pg";
+import { acessarBanco } from "@/lib/banco";
 import type { LoteEntrada } from "@/schemas/lote";
+import type { Pedido } from "@/schemas/pedido";
 
 type EstadoTrabalho = "pendente" | "processando" | "concluido" | "falha";
 
@@ -11,20 +12,10 @@ interface LinhaLote {
     idMensagem: string;
     origem: string;
     estado: EstadoTrabalho;
+    pedido: Pedido | null;
+    tentativas: number;
+    proximaTentativaEm: string | null;
   }[];
-}
-
-let pool: Pool | undefined;
-
-function acessarBanco(): Pool {
-  if (!pool) {
-    const connectionString = process.env.DATABASE_URL;
-    if (!connectionString) throw new Error("DATABASE_URL não configurada.");
-
-    pool = new Pool({ connectionString, connectionTimeoutMillis: 5000 });
-    pool.on("error", (erro) => console.error("[lotes] Falha em conexão ociosa.", erro.name));
-  }
-  return pool;
 }
 
 export class ConflitoMensagemError extends Error {
@@ -96,7 +87,10 @@ export async function consultarLote(id: string) {
          'trabalhoId', t.id,
          'idMensagem', t.id_mensagem,
          'origem', t.origem,
-         'estado', t.estado
+         'estado', t.estado,
+         'pedido', t.pedido,
+         'tentativas', t.tentativas,
+         'proximaTentativaEm', CASE WHEN t.estado = 'pendente' THEN t.proxima_tentativa_em END
        ) ORDER BY lt.posicao) FILTER (WHERE t.id IS NOT NULL), '[]'::json) AS mensagens
      FROM extrator.lotes AS l
      LEFT JOIN extrator.lote_trabalhos AS lt ON lt.lote_id = l.id

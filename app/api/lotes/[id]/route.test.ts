@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { consultarLote } from "@/lib/lotes/repositorio";
+import { pedidoSchema } from "@/schemas/pedido";
 import { GET } from "./route";
 
 vi.mock("@/lib/lotes/repositorio", () => ({ consultarLote: vi.fn() }));
@@ -31,13 +32,36 @@ describe("GET /api/lotes/[id]", () => {
     expect(await resposta.json()).toEqual({ erro: "Lote não encontrado." });
   });
 
-  it("retorna o lote com as mensagens e seus estados sem cache", async () => {
+  it("retorna os estados e o pedido salvo de cada mensagem sem cache", async () => {
+    const pedido = pedidoSchema.parse({
+      itens: [{ nome: "x-burger", quantidade: 2, observacao: "um sem cebola" }],
+      formaPagamento: "pix",
+    });
     const lote = {
       id: loteId,
       criadoEm: new Date("2026-12-02T01:00:00.000Z"),
-      mensagens: [{ trabalhoId: "d2aed57a-54a1-4c5f-8933-f4fd9ca0a764", idMensagem: "msg-1", origem: "teste", estado: "pendente" as const }],
-      totalMensagens: 1,
-      porEstado: { pendente: 1, processando: 0, concluido: 0, falha: 0 },
+      mensagens: [
+        {
+          trabalhoId: "d2aed57a-54a1-4c5f-8933-f4fd9ca0a764",
+          idMensagem: "msg-1",
+          origem: "teste",
+          estado: "pendente" as const,
+          pedido: null,
+          tentativas: 1,
+          proximaTentativaEm: "2026-12-02T01:00:05Z",
+        },
+        {
+          trabalhoId: "74bf1a14-38a1-465f-86d1-a8375c02b7bd",
+          idMensagem: "msg-2",
+          origem: "teste",
+          estado: "concluido" as const,
+          pedido,
+          tentativas: 2,
+          proximaTentativaEm: null,
+        },
+      ],
+      totalMensagens: 2,
+      porEstado: { pendente: 1, processando: 0, concluido: 1, falha: 0 },
     };
     vi.mocked(consultarLote).mockResolvedValue(lote);
 

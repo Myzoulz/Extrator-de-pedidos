@@ -1,5 +1,20 @@
 name: extrator-llm
 
+x-aplicacao: &aplicacao
+  profiles: [app]
+  env_file: .env.local
+  environment:
+    DATABASE_URL: ""
+    PGHOST: postgres
+    PGPORT: "5432"
+    PGUSER: extrator
+    PGDATABASE: extrator
+    PGPASSWORD: ${EXTRATOR_POSTGRES_PASSWORD:?Defina EXTRATOR_POSTGRES_PASSWORD no arquivo .env.local}
+  depends_on:
+    postgres:
+      condition: service_healthy
+  init: true
+
 services:
   postgres:
     image: postgres:17
@@ -11,12 +26,33 @@ services:
       - "127.0.0.1:5433:5432"
     volumes:
       - postgres_dados:/var/lib/postgresql/data
-      - ./supabase/migrations/20261202000000_cria_fila_de_lotes.sql:/docker-entrypoint-initdb.d/001_cria_fila_de_lotes.sql:ro
+      - ./supabase/migrations:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "extrator", "-d", "extrator"]
       interval: 3s
       timeout: 3s
       retries: 10
+
+  web:
+    <<: *aplicacao
+    build:
+      context: .
+      target: web
+    ports:
+      - "127.0.0.1:3001:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  worker:
+    <<: *aplicacao
+    build:
+      context: .
+      target: worker
+    restart: on-failure
+    stop_grace_period: 2m
 
 volumes:
   postgres_dados:

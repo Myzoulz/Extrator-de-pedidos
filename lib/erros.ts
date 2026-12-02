@@ -24,3 +24,23 @@ export class ProvedorError extends Error {
     this.name = "ProvedorError";
   }
 }
+
+export class FalhaTransitoriaExtracaoError extends Error {
+  constructor(readonly esperaMinimaMs: number) {
+    super("Falha temporária na extração.");
+    this.name = "FalhaTransitoriaExtracaoError";
+  }
+}
+
+export type PausaProvedor =
+  | { motivo: "cota_diaria"; esperaMs: number }
+  | { motivo: "credencial_invalida"; esperaMs: null };
+
+export class CredencialProvedorError extends ProvedorError {}
+
+export class ProvedorPausadoError extends Error {
+  constructor(readonly pausa: PausaProvedor) {
+    super("O provedor precisa ser pausado.");
+    this.name = "ProvedorPausadoError";
+  }
+}

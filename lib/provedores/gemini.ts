@@ -1,6 +1,6 @@
 import { ApiError, FunctionCallingConfigMode, GoogleGenAI } from "@google/genai";
 import { pedidoSchema } from "@/schemas/pedido";
-import { ProvedorError, SaidaInvalidaError } from "@/lib/erros";
+import { CredencialProvedorError, ProvedorError, SaidaInvalidaError } from "@/lib/erros";
 import { schemaDaToolGemini } from "./schema-json";
 import {
   DESCRICAO_TOOL,
@@ -11,11 +11,13 @@ import {
 } from "./tipos";
 
 const TIMEOUT_MS = Number(process.env.EXTRACT_TIMEOUT_MS ?? 20_000);
+const COTA_DIARIA = /per[\s_-]*day|daily|\brpd\b/i;
 
 /** Lê o `retryDelay` (em segundos) que o Google devolve dentro do 429. */
 function segundosDeRetry(mensagem: string): number | null {
-  const m = mensagem.match(/"retryDelay":"(\d+)s"/);
-  return m ? Number(m[1]) : null;
+  const m = mensagem.match(/"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/);
+  const segundos = m ? Number(m[1]) : NaN;
+  return Number.isFinite(segundos) ? segundos : null;
 }
 
 export function criarProvedorGemini(): ProvedorExtracao {
@@ -25,7 +27,7 @@ export function criarProvedorGemini(): ProvedorExtracao {
   function getCliente(): GoogleGenAI {
     const apiKey = process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY;
     if (!apiKey) {
-      throw new ProvedorError(
+      throw new CredencialProvedorError(
         "GEMINI_API_KEY não configurada. Defina a variável no .env.local.",
       );
     }
@@ -110,6 +112,36 @@ export function criarProvedorGemini(): ProvedorExtracao {
       }
       // erros de rede/fetch não têm status
       return erro instanceof Error;
+    },
+
+    esperaParaReagendar(erro) {
+      if (erro instanceof ApiError && erro.status === 408) return 0;
+      if (!(erro instanceof ApiError) || erro.status !== 429) {
+        return this.ehErroTransitorio(erro) ? 0 : null;
+      }
+
+      if (COTA_DIARIA.test(erro.message)) return null;
+
+      const segundos = segundosDeRetry(erro.message);
+      const limiteCurto = /per[\s_-]*(minute|second)|\b(rpm|tpm)\b/i.test(erro.message);
+      if (!limiteCurto && (segundos === null || segundos > 60)) return null;
+
+      const espera = Math.ceil((segundos ?? 0) * 1000);
+      return Number.isSafeInteger(espera) ? espera : null;
+    },
+
+    pausaParaFila(erro) {
+      if (erro instanceof CredencialProvedorError || (erro instanceof ApiError && (
+        erro.status === 401 || erro.status === 403 ||
+        (erro.status === 400 && /API_KEY_INVALID|API_KEY_EXPIRED|API key not valid/i.test(erro.message))
+      ))) {
+        return { motivo: "credencial_invalida", esperaMs: null };
+      }
+
+      if (!(erro instanceof ApiError) || erro.status !== 429 || !COTA_DIARIA.test(erro.message)) return null;
+
+      const esperaMs = Math.ceil((segundosDeRetry(erro.message) ?? 86_400) * 1_000);
+      return { motivo: "cota_diaria", esperaMs: Number.isSafeInteger(esperaMs) ? Math.max(1_000, esperaMs) : 86_400_000 };
     },
 
     comoFalha(erro) {

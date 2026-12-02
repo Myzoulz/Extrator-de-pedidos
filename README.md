@@ -209,13 +209,96 @@ texto reutiliza o trabalho existente. Texto diferente com a mesma chave
 retorna `409` e cancela a gravação de todo o lote.
 
 `GET /api/lotes/[id]` retorna os trabalhos na ordem do envio e a contagem
-em `porEstado` para `pendente`, `processando`, `concluido` e `falha`. Para
-testar as duas rotas no PowerShell com o app rodando:
+em `porEstado` para `pendente`, `processando`, `concluido` e `falha`. Em
+`mensagens`, o campo `pedido` contém o resultado estruturado salvo pelo
+worker ou `null` enquanto não houver resultado. `tentativas` conta as
+reservas feitas, e `proximaTentativaEm` indica quando um trabalho pendente
+pode ser reservado. Para testar as duas rotas
+no PowerShell com o app rodando:
 
 ```powershell
 $corpo = '{"origem":"formulario","mensagens":[{"idMensagem":"msg-123","texto":"2 x-burger e uma coca lata"}]}'
 $lote = Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/lotes -ContentType 'application/json' -Body $corpo
 Invoke-RestMethod -Uri "http://localhost:3000/api/lotes/$($lote.id)"
+```
+
+### Processar uma mensagem pendente
+
+Se o volume do PostgreSQL foi criado antes da migração das reservas,
+aplique essa migração uma vez ao banco existente:
+
+```bash
+docker compose --env-file .env.local exec -T postgres psql -U extrator -d extrator -v ON_ERROR_STOP=1 --single-transaction -f /docker-entrypoint-initdb.d/20261202010000_adiciona_reserva_e_resultado.sql
+```
+
+Para um volume que já tem a migração de reservas e ainda está na versão
+anterior ao backoff, aplique a migração de retentativas uma vez:
+
+```bash
+docker compose --env-file .env.local exec -T postgres psql -U extrator -d extrator -v ON_ERROR_STOP=1 --single-transaction -f /docker-entrypoint-initdb.d/20261202160000_adiciona_retentativas.sql
+```
+
+Em um volume que já tem as retentativas, aplique a migração de pausas uma vez:
+
+```bash
+docker compose --env-file .env.local exec -T postgres psql -U extrator -d extrator -v ON_ERROR_STOP=1 --single-transaction -f /docker-entrypoint-initdb.d/20261202170000_adiciona_pausas_provedor.sql
+```
+
+Com o PostgreSQL rodando e a chave do provedor no `.env.local`, execute:
+
+```bash
+npm run worker:uma-vez
+```
+
+Cada execução reserva um trabalho por até dois minutos, chama o extrator,
+grava o resultado e encerra. A consulta do lote mostra o estado atualizado
+e disponibiliza o pedido salvo.
+Uma execução posterior pode recuperar uma reserva expirada. O token da
+reserva impede que o worker anterior sobrescreva o resultado.
+
+Cada reserva permite uma chamada ao provedor. Se a falha for temporária,
+o trabalho volta para `pendente` com espera mínima de 2 segundos depois da
+primeira tentativa e 4 depois da segunda, mais uma variação aleatória.
+Quando o provedor pede uma espera maior, essa indicação prevalece. O limite
+é de três tentativas por trabalho, incluindo reservas expiradas. Falhas
+definitivas e trabalhos com tentativas esgotadas ficam no estado `falha`.
+
+Ao receber uma indicação de cota diária esgotada, o worker devolve o trabalho
+à fila e pausa novas chamadas de todas as réplicas daquele provedor até o
+prazo informado pela API. Se o erro vier sem prazo, a pausa padrão é de
+24 horas. Se a chave estiver ausente ou for recusada, a pausa fica ativa até
+a retomada manual. O trabalho continua pendente com o mesmo saldo de tentativas.
+
+Depois de corrigir a credencial no `.env.local`, recrie os workers para
+carregar a chave atual e libere o provedor configurado:
+
+```bash
+docker compose --env-file .env.local --profile app up -d --scale worker=2 worker
+npm run worker:retomar-provedor
+```
+
+### Rodar a aplicação e dois workers no Docker
+
+Com a migração de reservas aplicada, suba o perfil `app`:
+
+```bash
+docker compose --env-file .env.local --profile app up -d --build --wait --scale worker=2
+docker compose --env-file .env.local --profile app ps
+```
+
+Abra o formulário em `http://localhost:3001`. Para enviar e consultar um lote
+na aplicação em Docker, use essa porta nos exemplos anteriores. As duas
+réplicas consultam a mesma fila e podem processar mensagens do mesmo lote
+ao mesmo tempo. Para acompanhar os estados, consulte o lote ou rode:
+
+```bash
+docker compose --env-file .env.local --profile app logs -f worker
+```
+
+Para parar a aplicação e os workers mantendo o PostgreSQL disponível:
+
+```bash
+docker compose --env-file .env.local --profile app stop worker web
 ```
 
 ## Estrutura

@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { FalhaTransitoriaExtracaoError, ProvedorPausadoError } from "@/lib/erros";
 import {
   EntradaInvalidaError,
   ProvedorError,
   SaidaInvalidaError,
   extrairPedido,
+  extrairPedidoUmaVez,
 } from "@/lib/extrair-pedido";
 import { getProvedor, type ProvedorExtracao } from "@/lib/provedores";
 import { pedidoSchema } from "@/schemas/pedido";
@@ -41,6 +43,8 @@ describe("extrairPedido - nova tentativa", () => {
       modelo: "simulado",
       chamar,
       ehErroTransitorio: (erro) => erro === timeout,
+      esperaParaReagendar: () => null,
+      pausaParaFila: () => null,
       comoFalha: vi.fn(),
     });
 
@@ -62,6 +66,8 @@ describe("extrairPedido - nova tentativa", () => {
       modelo: "simulado",
       chamar,
       ehErroTransitorio: (erro) => erro === primeiroTimeout || erro === segundoTimeout,
+      esperaParaReagendar: () => null,
+      pausaParaFila: () => null,
       comoFalha,
     });
 
@@ -81,6 +87,8 @@ describe("extrairPedido - nova tentativa", () => {
       modelo: "simulado",
       chamar,
       ehErroTransitorio,
+      esperaParaReagendar: () => null,
+      pausaParaFila: () => null,
       comoFalha,
     });
 
@@ -89,4 +97,46 @@ describe("extrairPedido - nova tentativa", () => {
     expect(ehErroTransitorio).not.toHaveBeenCalled();
     expect(comoFalha).not.toHaveBeenCalled();
   });
+});
+
+it("entrega a espera do provedor à fila após uma única chamada", async () => {
+  const timeout = new Error("Limite por minuto");
+  const chamar = vi.fn<ProvedorExtracao["chamar"]>().mockRejectedValue(timeout);
+  const esperaParaReagendar = vi.fn().mockReturnValue(12_500);
+  vi.mocked(getProvedor).mockReturnValue({
+    nome: "simulado",
+    modelo: "simulado",
+    chamar,
+    ehErroTransitorio: vi.fn(),
+    esperaParaReagendar,
+    pausaParaFila: () => null,
+    comoFalha: vi.fn(),
+  });
+
+  const signal = new AbortController().signal;
+  await expect(extrairPedidoUmaVez("Quero um x-burger", signal))
+    .rejects.toEqual(new FalhaTransitoriaExtracaoError(12_500));
+  expect(chamar).toHaveBeenCalledExactlyOnceWith("Quero um x-burger", signal);
+  expect(esperaParaReagendar).toHaveBeenCalledExactlyOnceWith(timeout);
+});
+
+it("prioriza a pausa do provedor sobre um reagendamento individual", async () => {
+  const erro = new Error("Cota diária esgotada");
+  const pausa = { motivo: "cota_diaria", esperaMs: 5_000 } as const;
+  const chamar = vi.fn().mockRejectedValue(erro);
+  const esperaParaReagendar = vi.fn();
+  vi.mocked(getProvedor).mockReturnValue({
+    nome: "simulado",
+    modelo: "simulado",
+    chamar,
+    pausaParaFila: () => pausa,
+    esperaParaReagendar,
+    ehErroTransitorio: vi.fn(),
+    comoFalha: vi.fn(),
+  });
+
+  await expect(extrairPedidoUmaVez("Quero um x-burger", new AbortController().signal))
+    .rejects.toEqual(new ProvedorPausadoError(pausa));
+  expect(chamar).toHaveBeenCalledTimes(1);
+  expect(esperaParaReagendar).not.toHaveBeenCalled();
 });

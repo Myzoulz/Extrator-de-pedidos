@@ -1,5 +1,5 @@
 import type { Pedido } from "@/schemas/pedido";
-import type { ProvedorError } from "@/lib/erros";
+import type { PausaProvedor, ProvedorError } from "@/lib/erros";
 
 export const NOME_TOOL = "registrar_pedido";
 
@@ -43,6 +43,8 @@ export interface ProvedorExtracao {
   chamar(texto: string, signal?: AbortSignal): Promise<SaidaProvedor>;
   /** true para falhas que valem a pena repetir (timeout, rede, 429, 5xx). */
   ehErroTransitorio(erro: unknown): boolean;
+  esperaParaReagendar(erro: unknown): number | null;
+  pausaParaFila(erro: unknown): PausaProvedor | null;
   /** Converte um erro desconhecido do provedor em ProvedorError. */
   comoFalha(erro: unknown): ProvedorError;
 }

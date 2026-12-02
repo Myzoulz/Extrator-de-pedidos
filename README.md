@@ -244,6 +244,12 @@ Em um volume que já tem as retentativas, aplique a migração de pausas uma vez
 docker compose --env-file .env.local exec -T postgres psql -U extrator -d extrator -v ON_ERROR_STOP=1 --single-transaction -f /docker-entrypoint-initdb.d/20261202170000_adiciona_pausas_provedor.sql
 ```
 
+Em um volume que já tem as pausas, aplique a migração do histórico uma vez:
+
+```bash
+docker compose --env-file .env.local exec -T postgres psql -U extrator -d extrator -v ON_ERROR_STOP=1 --single-transaction -f /docker-entrypoint-initdb.d/20261202180000_adiciona_historico_da_fila.sql
+```
+
 Com o PostgreSQL rodando e a chave do provedor no `.env.local`, execute:
 
 ```bash
@@ -276,6 +282,35 @@ carregar a chave atual e libere o provedor configurado:
 docker compose --env-file .env.local --profile app up -d --scale worker=2 worker
 npm run worker:retomar-provedor
 ```
+
+### Consultar e reprocessar falhas
+
+A fila de falhas é a lista de trabalhos no estado `falha` no PostgreSQL.
+O histórico é gravado na mesma transação que altera o estado do trabalho.
+Ele mostra reservas, expirações observadas, novos horários de tentativa,
+pausas, conclusões, falhas e reprocessamentos. Falhas anteriores à migração
+aparecem como `falha_anterior`, com o horário do registro feito pela migração.
+
+Com o banco configurado no `.env.local`, liste as falhas e consulte pelo
+mesmo par `origem` e `idMensagem` usado no envio do lote:
+
+```bash
+npm run fila:falhas -- listar
+npm run fila:falhas -- listar 2
+npm run fila:falhas -- historico loja-01 pedido-002
+```
+
+Após corrigir a causa da falha, passe o ciclo exibido na lista ou no histórico:
+
+```bash
+npm run fila:falhas -- reprocessar loja-01 pedido-002 1
+```
+
+O comando recoloca o mesmo trabalho na fila com três tentativas disponíveis
+em um novo ciclo. Repetir o comando com o ciclo antigo devolve
+`sem_falha_nesse_ciclo`. Todos os lotes vinculados ao trabalho continuam a
+consultar o mesmo resultado. Para corrigir o texto enviado pelo cliente,
+registre uma nova mensagem com outro identificador.
 
 ### Rodar a aplicação e dois workers no Docker
 

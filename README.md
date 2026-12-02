@@ -42,6 +42,18 @@ npm run dev
 
 Abra http://localhost:3000, cole uma mensagem e clique em **Extrair**.
 
+O formulário mostra um cardápio de exemplo recolhível com preços em reais. Após a
+extração, o total dos itens acompanha as edições de nome e quantidade.
+Se a mensagem contiver itens fora do cardápio, a extração retorna um erro
+com os nomes indisponíveis. Para grafias com uma correspondência clara, o
+formulário sugere o produto e mostra seu preço unitário. A confirmação
+aplica os nomes sugeridos e valida o pedido pela API, sem uma segunda
+chamada ao modelo. Se uma edição manual introduzir um item fora
+do cardápio, corrija ou remova a linha para calcular o total e copiar o
+pedido. Em pagamentos em dinheiro, preencha ou confira o valor
+entregue para ver o troco ou quanto falta. Os preços de exemplo ficam em
+`lib/cardapio.ts`.
+
 > Nota LGPD: os free tiers (Gemini/Groq) podem usar os prompts para treino. Os casos de avaliação já são anonimizados, mas evite colar dados reais de clientes.
 
 ## API
@@ -61,9 +73,14 @@ Resposta `200`:
 | Status | Quando |
 | ------ | ------ |
 | `400`  | corpo/JSON inválido ou mensagem vazia |
-| `422`  | a LLM respondeu, mas a saída não bate com o schema |
+| `422`  | saída da LLM incompatível com o schema ou itens fora do cardápio |
 | `500`  | chave do provedor ausente (`GEMINI_API_KEY`/`ANTHROPIC_API_KEY`) |
 | `502`  | falha do provedor (rede, 429, 5xx) após 1 retry |
+
+Quando a resposta `422` traz `detalhes.revisao`, o formulário pode enviar
+`{ "pedido": <pedido da revisão> }` para `PATCH /api/extract` após a
+confirmação. A rota valida o schema e só retorna o pedido quando cada
+item fora do cardápio tiver uma correção inequívoca.
 
 Cada chamada tem timeout de 20s e **no máximo 1 retry** em falhas transitórias
 (no Gemini, `429` de limite diário não é repetido — ver "Cota do free tier").

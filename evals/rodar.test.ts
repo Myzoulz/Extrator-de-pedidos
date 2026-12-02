@@ -58,9 +58,37 @@ describe("compararCaso", () => {
   it("aceita item previsto sem quantidade declarada", () => {
     const comparacoes = compararCaso(
       { itens: [{ nome: "x-burger" }] },
-      pedidoBase,
+      { ...pedidoBase, itens: pedidoBase.itens.slice(0, 1) },
     );
     expect(comparacoes[0].ok).toBe(true);
+  });
+
+  it.each([
+    { caso: "item extra", item: { nome: "batata frita", quantidade: 1, observacao: null } },
+    { caso: "linha duplicada", item: pedidoBase.itens[0] },
+  ])("rejeita $caso mesmo quando todos os itens esperados foram encontrados", ({ item }) => {
+    const esperado = { itens: pedidoBase.itens };
+    const obtido = { ...pedidoBase, itens: [...pedidoBase.itens, item] };
+
+    expect(compararCaso(esperado, obtido)).toEqual([{ campo: "itens", ok: false }]);
+  });
+
+  it("exige zero itens quando a lista esperada está vazia", () => {
+    const esperado = { itens: [] };
+
+    expect(compararCaso(esperado, { ...pedidoBase, itens: [] })).toEqual([{ campo: "itens", ok: true }]);
+    expect(compararCaso(esperado, pedidoBase)).toEqual([{ campo: "itens", ok: false }]);
+    expect(compararCaso(esperado, null)).toEqual([{ campo: "itens", ok: false }]);
+  });
+
+  it("avalia apenas os campos anotados quando itens está ausente", () => {
+    expect(compararCaso({ cliente: "Ana" }, pedidoBase)).toEqual([{ campo: "cliente", ok: true }]);
+  });
+
+  it("rejeita quantidade diferente em uma lista com os mesmos produtos", () => {
+    const esperado = { itens: [{ nome: "x-burger", quantidade: 1 }, { nome: "coca lata", quantidade: 1 }] };
+
+    expect(compararCaso(esperado, pedidoBase)).toEqual([{ campo: "itens", ok: false }]);
   });
 
   it("exige o alcance da observação na mesma linha da quantidade total", () => {

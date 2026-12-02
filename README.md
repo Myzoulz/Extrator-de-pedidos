@@ -100,7 +100,7 @@ npm test          # suíte unitária — não chama API nenhuma
 O relatório traz o **acerto geral campo a campo**, o **acerto por campo** e a
 lista de **casos com divergência**.
 
-**Resultado histórico** (`GEMINI_MODEL=gemini-flash-lite-latest`, 24 casos, antes da checagem de observações por item):
+**Resultado histórico** (`GEMINI_MODEL=gemini-flash-lite-latest`, 24 casos, antes das checagens de observações e itens extras):
 
 - **Acerto geral (campo a campo): 95.5%**
 - **Casos 100% corretos: 19/24 (79.2%)**

@@ -54,8 +54,9 @@ function itensOk(
   esperados: Caso["esperado"]["itens"],
   obtidos: Pedido["itens"] | undefined,
 ): boolean {
-  if (!esperados || esperados.length === 0) return true;
-  const restantes = (obtidos ?? []).map((i) => ({
+  if (!esperados) return true;
+  if (!obtidos || obtidos.length !== esperados.length) return false;
+  const restantes = obtidos.map((i) => ({
     nome: normalizar(i.nome),
     quantidade: i.quantidade,
     observacao: i.observacao,

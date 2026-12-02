@@ -1,6 +1,9 @@
+import { createHash } from "node:crypto";
+import { setTimeout as aguardar } from "node:timers/promises";
 import casosJson from "./casos.json";
 import { type Endereco, type Pedido } from "@/schemas/pedido";
 import { extrairPedido } from "@/lib/extrair-pedido";
+import { getProvedor, SYSTEM_PROMPT } from "@/lib/provedores";
 
 interface ItemEsperado {
   nome: string;
@@ -25,6 +28,11 @@ interface Caso {
 }
 
 const CASOS = casosJson as Caso[];
+const VERSAO_COMPARADOR = 1;
+
+function sha256(texto: string): string {
+  return createHash("sha256").update(texto).digest("hex");
+}
 
 const CAMPOS_ENDERECO = [
   "rua",
@@ -130,48 +138,74 @@ export interface ResultadoCaso {
   id: string;
   erro?: string;
   comparacoes: Comparacao[];
+  divergenciaItens?: { esperados: ItemEsperado[]; obtidos: Pedido["itens"] };
 }
 
 export interface Relatorio {
+  metadados: {
+    provedor: string;
+    modeloConfigurado: string;
+    promptSha256: string;
+    versaoComparador: number;
+    casosSha256: string;
+  };
   totalCasos: number;
+  casosComparados: number;
+  falhasExtracao: number;
   casosCompletos: number;
   totalComparacoes: number;
   totalAcertos: number;
-  acertoGeral: number;
+  acertoGeral: number | null;
   porCampo: { campo: string; acertos: number; total: number; taxa: number }[];
   casos: ResultadoCaso[];
   texto: string;
 }
 
-function pct(parte: number, todo: number): number {
-  return todo === 0 ? 1 : parte / todo;
-}
+export async function rodarEvals({ intervaloMs = 0, idCaso }: { intervaloMs?: number; idCaso?: string } = {}): Promise<Relatorio> {
+  const casos = idCaso ? CASOS.filter(({ id }) => id === idCaso) : CASOS;
+  if (casos.length === 0) throw new Error(`Nenhum caso de avaliação encontrado para '${idCaso}'.`);
 
-export async function rodarEvals(): Promise<Relatorio> {
+  const provedor = getProvedor();
+  const metadados = {
+    provedor: provedor.nome,
+    modeloConfigurado: provedor.modelo,
+    promptSha256: sha256(SYSTEM_PROMPT),
+    versaoComparador: VERSAO_COMPARADOR,
+    casosSha256: sha256(JSON.stringify(casos)),
+  };
   const resultados: ResultadoCaso[] = [];
 
-  for (const caso of CASOS) {
-    let pedido: Pedido | null = null;
-    let erro: string | undefined;
+  for (const [indice, caso] of casos.entries()) {
+    if (indice > 0 && intervaloMs > 0) await aguardar(intervaloMs);
+    let pedido: Pedido;
     try {
       const { pedido: extraido } = await extrairPedido(caso.entrada);
       pedido = extraido;
     } catch (e) {
-      erro = e instanceof Error ? e.message : String(e);
+      const erro = e instanceof Error ? e.message : String(e);
+      resultados.push({ id: caso.id, erro, comparacoes: [] });
+      continue;
     }
+    const comparacoes = compararCaso(caso.esperado, pedido);
+    const itensEsperados = caso.esperado.itens;
+    const divergiuEmItens = comparacoes.some(({ campo, ok }) => campo === "itens" && !ok);
     resultados.push({
       id: caso.id,
-      erro,
-      comparacoes: compararCaso(caso.esperado, pedido),
+      comparacoes,
+      ...(itensEsperados && divergiuEmItens ? {
+        divergenciaItens: { esperados: itensEsperados, obtidos: pedido.itens },
+      } : {}),
     });
   }
 
   const acumulado = new Map<string, { acertos: number; total: number }>();
+  const comparados = resultados.filter(({ comparacoes }) => comparacoes.length > 0);
+  const comErro = resultados.filter(({ erro }) => erro !== undefined);
   let totalComparacoes = 0;
   let totalAcertos = 0;
   let casosCompletos = 0;
 
-  for (const r of resultados) {
+  for (const r of comparados) {
     if (r.comparacoes.every((c) => c.ok)) casosCompletos++;
     for (const c of r.comparacoes) {
       const atual = acumulado.get(c.campo) ?? { acertos: 0, total: 0 };
@@ -184,40 +218,48 @@ export async function rodarEvals(): Promise<Relatorio> {
   }
 
   const porCampo = [...acumulado.entries()]
-    .map(([campo, v]) => ({ campo, ...v, taxa: pct(v.acertos, v.total) }))
+    .map(([campo, v]) => ({ campo, ...v, taxa: v.acertos / v.total }))
     .sort((a, b) => a.campo.localeCompare(b.campo));
 
-  const acertoGeral = pct(totalAcertos, totalComparacoes);
+  const acertoGeral = totalComparacoes === 0 ? null : totalAcertos / totalComparacoes;
 
   const linhas: string[] = [];
   linhas.push("");
   linhas.push("Avaliação do extrator de pedidos");
   linhas.push("=".repeat(40));
-  linhas.push(`Casos: ${CASOS.length}`);
-  linhas.push(`Acerto geral (campo a campo): ${(acertoGeral * 100).toFixed(1)}%`);
-  linhas.push(
-    `Casos 100% corretos: ${casosCompletos}/${CASOS.length} (${(
-      pct(casosCompletos, CASOS.length) * 100
-    ).toFixed(1)}%)`,
-  );
+  linhas.push(`Provedor: ${metadados.provedor}`);
+  linhas.push(`Modelo configurado: ${metadados.modeloConfigurado}`);
+  linhas.push(`Prompt (SHA-256): ${metadados.promptSha256}`);
+  linhas.push(`Versão do comparador: ${metadados.versaoComparador}`);
+  linhas.push(`Casos (SHA-256): ${metadados.casosSha256}`);
   linhas.push("");
-  linhas.push("Acerto por campo:");
-  for (const c of porCampo) {
+  linhas.push(`Casos: ${casos.length}`);
+  linhas.push(`Casos comparados: ${comparados.length}/${casos.length}`);
+  linhas.push(`Falhas de extração: ${comErro.length}/${casos.length}`);
+  if (acertoGeral === null) {
+    linhas.push("Sem extrações para comparar.");
+  } else {
+    linhas.push(`Acerto geral (campo a campo): ${(acertoGeral * 100).toFixed(1)}%`);
     linhas.push(
-      `  ${c.campo.padEnd(20)} ${(c.taxa * 100).toFixed(1).padStart(5)}%  (${c.acertos}/${c.total})`,
+      `Casos 100% corretos entre comparados: ${casosCompletos}/${comparados.length} (${(
+        (casosCompletos / comparados.length) * 100
+      ).toFixed(1)}%)`,
     );
+    linhas.push("", "Acerto por campo:");
+    for (const c of porCampo) {
+      linhas.push(
+        `  ${c.campo.padEnd(20)} ${(c.taxa * 100).toFixed(1).padStart(5)}%  (${c.acertos}/${c.total})`,
+      );
+    }
   }
 
-  const comErro = resultados.filter((r) => r.erro);
   if (comErro.length > 0) {
     linhas.push("");
     linhas.push("Casos com erro de extração:");
     for (const r of comErro) linhas.push(`  - ${r.id}: ${r.erro}`);
   }
 
-  const comDivergencia = resultados.filter(
-    (r) => !r.erro && r.comparacoes.some((c) => !c.ok),
-  );
+  const comDivergencia = comparados.filter((r) => r.comparacoes.some((c) => !c.ok));
   if (comDivergencia.length > 0) {
     linhas.push("");
     linhas.push("Casos com divergência:");
@@ -227,12 +269,19 @@ export async function rodarEvals(): Promise<Relatorio> {
         .map((c) => c.campo)
         .join(", ");
       linhas.push(`  - ${r.id}: ${campos}`);
+      if (r.divergenciaItens) {
+        linhas.push(`    Itens esperados: ${JSON.stringify(r.divergenciaItens.esperados)}`);
+        linhas.push(`    Itens extraídos: ${JSON.stringify(r.divergenciaItens.obtidos)}`);
+      }
     }
   }
   linhas.push("");
 
   return {
-    totalCasos: CASOS.length,
+    metadados,
+    totalCasos: casos.length,
+    casosComparados: comparados.length,
+    falhasExtracao: comErro.length,
     casosCompletos,
     totalComparacoes,
     totalAcertos,

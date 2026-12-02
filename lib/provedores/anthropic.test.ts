@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SaidaInvalidaError } from "@/lib/erros";
 import { criarProvedorAnthropic } from "./anthropic";
+import { SYSTEM_PROMPT } from "./tipos";
 
 const { criarMensagem } = vi.hoisted(() => ({ criarMensagem: vi.fn() }));
 
@@ -42,6 +43,7 @@ describe("criarProvedorAnthropic", () => {
     expect(criarMensagem).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         model: "claude-haiku-5-5",
+        system: SYSTEM_PROMPT,
         messages: [{ role: "user", content: texto }],
         tool_choice: { type: "tool", name: "registrar_pedido" },
         tools: [expect.objectContaining({

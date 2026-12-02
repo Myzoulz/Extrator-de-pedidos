@@ -97,8 +97,57 @@ npm test          # suíte unitária — não chama API nenhuma
 > `evals/eval.test.ts` é separado do `npm test` de propósito: rodar os testes
 > não deve consumir cota da API.
 
-O relatório traz o **acerto geral campo a campo**, o **acerto por campo** e a
-lista de **casos com divergência**.
+O relatório mostra quantos casos foram comparados e quantos falharam na
+extração. As taxas de acerto por campo e de pedidos completos consideram
+os casos comparados. O relatório também lista as divergências de conteúdo
+e as falhas de extração com seus respectivos motivos. Quando a divergência
+está em `itens`, exibe os itens esperados e extraídos para revisão.
+
+O cabeçalho registra o provedor, o ID de modelo configurado, os hashes
+SHA-256 do prompt e dos casos avaliados e a versão do comparador. Os hashes
+mudam quando o conteúdo avaliado muda. Ao alterar as regras de pontuação,
+atualize `VERSAO_COMPARADOR` em `evals/rodar.ts`. Um ID como
+`gemini-flash-lite-latest` identifica a configuração usada e pode resolver
+para versões diferentes ao longo do tempo.
+
+### Revisão das referências de itens
+
+O comparador v1 exige uma correspondência por item e verifica nome,
+quantidade e observação conforme os campos anotados. As referências revisadas
+preservam a grafia dos produtos da mensagem, incluem o milkshake do caso
+`item-composto` e anotam `null` para os itens sem observação em `tudo-junto`.
+A comparação de prompts usa a mesma versão dessas referências nas duas rodadas.
+
+**Comparação de 1º de dezembro de 2026** com `gemini-flash-lite-latest`,
+comparador v1 e os mesmos 26 casos revisados. Cada rodada comparou os 26 casos
+sem falhas de extração.
+
+| Métrica | Prompt anterior | Prompt atualizado |
+| --- | ---: | ---: |
+| Acerto campo a campo | 94,7% (108/114) | 100% (114/114) |
+| Pedidos totalmente corretos | 80,8% (21/26) | 100% (26/26) |
+| Acerto em `itens` | 80,8% (21/26) | 100% (26/26) |
+
+O prompt atualizado explicita a preservação de plurais e nomes compostos,
+e pede `null` para observações ausentes. Os percentuais representam uma
+rodada de cada prompt nesta suíte. A taxa cobre apenas os campos anotados.
+
+- Prompt anterior (SHA-256): `eb32c0f44c254095bf9ac0dc1a849db11a45508e614978a21ff4eba4cbeb3ce1`
+- Prompt atualizado (SHA-256): `93a33614ca5490be7ab1338033e47b27555b62d96777ae82b9b4814484f61dcf`
+- Casos revisados (SHA-256): `0ae35d8ec544754f2e94b63c37ce37a3c37adbda04fdec08dc9dcdf25d6d0aeb`
+
+**Linha de base de 1º de dezembro de 2026, antes da revisão das referências**,
+com `gemini-flash-lite-latest` e comparador v1:
+
+- **94,7% de acerto campo a campo** (108/114).
+- **76,9% de pedidos totalmente corretos** (20/26).
+- **76,9% no campo `itens`** (20/26). As seis divergências ocorreram nesse campo.
+- **26/26 casos comparados** ao combinar a rodada principal (25 casos comparados
+  e um `429`) com a reexecução do único caso pendente (`observacao-em-uma-unidade`).
+
+Prompt SHA-256: `eb32c0f44c254095bf9ac0dc1a849db11a45508e614978a21ff4eba4cbeb3ce1`
+
+Suíte completa SHA-256: `6d8b3840032955b9879cc125dda2e3a6f7ddcceb1d643a54cbee98658dd645f5`
 
 **Resultado histórico** (`GEMINI_MODEL=gemini-flash-lite-latest`, 24 casos, antes das checagens de observações e itens extras):
 
@@ -107,17 +156,22 @@ lista de **casos com divergência**.
 - Por campo: `cliente` 100%, `endereco.*` 100%, `formaPagamento` 100%,
   `telefone` 100%, `troco` 100%, `itens` **79.2% (19/24)**
 
-Os 5 casos que ainda divergem falham só em `itens` e por rigidez do comparador
-(exigência de nome idêntico, ex.: esperava `fritas`/`refrigerante` e o modelo
-escreveu `porção de fritas`/`refrigerantes`) — não é extração quebrada.
+Na rodada histórica, as cinco divergências ocorreram no campo `itens`.
 
 ### Cota do free tier
 
-O Gemini free tier dá **~20 requisições/dia por modelo**. Com isso a suíte de
-24 casos não cabe num único dia no modelo padrão — por isso o padrão é
-`gemini-flash-lite-latest`, que tem cota suficiente. O provedor só repete
-requisição quando o próprio Google devolve um `retryDelay` curto, para não
-queimar cota com retry inútil de limite diário.
+Quando o provedor é Gemini, `npm run eval` espera 4,5 segundos entre os
+casos para reduzir falhas por limite de requisições por minuto. Esse
+intervalo é aplicado na avaliação. O relatório indica a cobertura da
+execução caso a API ainda retorne `429`.
+
+Para repetir somente um caso pelo ID, use `EVAL_CASO`. Exemplo em PowerShell:
+
+```powershell
+$env:EVAL_CASO = "observacao-em-uma-unidade"
+npm run eval
+Remove-Item Env:EVAL_CASO
+```
 
 ## Estrutura
 

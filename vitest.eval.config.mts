@@ -8,6 +8,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    reporters: ["default"],
     setupFiles: ["./vitest.setup.ts"],
     testTimeout: 30_000,
     include: ["evals/**/*.test.ts"],

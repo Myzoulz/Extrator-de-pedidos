@@ -38,8 +38,8 @@
       "endereco": { "rua": "Rua Central", "numero": "45" },
       "itens": [
         { "nome": "hamburguer", "quantidade": 3 },
-        { "nome": "fritas", "quantidade": 2 },
-        { "nome": "refrigerante", "quantidade": 4 }
+        { "nome": "porções de fritas", "quantidade": 2 },
+        { "nome": "refrigerantes", "quantidade": 4 }
       ],
       "formaPagamento": "dinheiro"
     }
@@ -51,7 +51,7 @@
       "endereco": { "rua": "Rua Verde", "numero": "10" },
       "itens": [
         { "nome": "x-tudo", "quantidade": 1 },
-        { "nome": "batata", "quantidade": 1 }
+        { "nome": "porcao de batata", "quantidade": 1 }
       ],
       "formaPagamento": "cartao"
     }
@@ -61,7 +61,7 @@
     "entrada": "2 pizzas de calabresa por favor, entrega na Rua Amarela. Pago no pix",
     "esperado": {
       "endereco": { "rua": "Rua Amarela", "numero": null },
-      "itens": [{ "nome": "pizza de calabresa", "quantidade": 2 }],
+      "itens": [{ "nome": "pizzas de calabresa", "quantidade": 2 }],
       "formaPagamento": "pix"
     }
   },
@@ -192,7 +192,7 @@
     "esperado": {
       "endereco": { "rua": "rua bela", "numero": "78" },
       "itens": [
-        { "nome": "pizza marguerita", "quantidade": 2 },
+        { "nome": "pizzas marguerita", "quantidade": 2 },
         { "nome": "guarana", "quantidade": 3 }
       ],
       "formaPagamento": "pix"
@@ -212,7 +212,7 @@
     "esperado": {
       "endereco": { "rua": "rua nova", "numero": "5" },
       "itens": [
-        { "nome": "coxinha", "quantidade": 2 },
+        { "nome": "coxinhas", "quantidade": 2 },
         { "nome": "cafe", "quantidade": 1 }
       ],
       "formaPagamento": "dinheiro",
@@ -258,9 +258,9 @@
         "bairro": "praia"
       },
       "itens": [
-        { "nome": "x-burger", "quantidade": 2 },
+        { "nome": "x-burger", "quantidade": 2, "observacao": null },
         { "nome": "x-salada", "quantidade": 1, "observacao": "sem tomate" },
-        { "nome": "cerveja", "quantidade": 3 }
+        { "nome": "cervejas", "quantidade": 3, "observacao": null }
       ],
       "formaPagamento": "cartao"
     }
@@ -279,7 +279,10 @@
     "entrada": "1 hamburguer com bacon e cheddar e 1 milkshake de chocolate, rua das dunas 9, pix",
     "esperado": {
       "endereco": { "rua": "rua das dunas", "numero": "9" },
-      "itens": [{ "nome": "hamburguer com bacon e cheddar", "quantidade": 1 }],
+      "itens": [
+        { "nome": "hamburguer com bacon e cheddar", "quantidade": 1 },
+        { "nome": "milkshake de chocolate", "quantidade": 1 }
+      ],
       "formaPagamento": "pix"
     }
   },
@@ -290,7 +293,7 @@
       "cliente": null,
       "endereco": { "rua": "rua curitiba", "numero": "250" },
       "itens": [
-        { "nome": "pao de queijo", "quantidade": 3 },
+        { "nome": "paes de queijo", "quantidade": 3 },
         { "nome": "cafe com leite", "quantidade": 1 }
       ],
       "formaPagamento": "nao_informado"

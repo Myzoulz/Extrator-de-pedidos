@@ -91,6 +91,14 @@ describe("compararCaso", () => {
     expect(compararCaso(esperado, pedidoBase)).toEqual([{ campo: "itens", ok: false }]);
   });
 
+  it("rejeita nao_informado como observação de item quando a referência pede null", () => {
+    const item = pedidoBase.itens[0];
+    const esperado = { itens: [item] };
+    const obtido = { ...pedidoBase, itens: [{ ...item, observacao: "nao_informado" }] };
+
+    expect(compararCaso(esperado, obtido)).toEqual([{ campo: "itens", ok: false }]);
+  });
+
   it("exige o alcance da observação na mesma linha da quantidade total", () => {
     const item = { nome: "x-burger", quantidade: 2, observacao: "um dos burgers sem cebola" };
     const esperado = { itens: [item] };

@@ -336,6 +336,42 @@ Para parar a aplicação e os workers mantendo o PostgreSQL disponível:
 docker compose --env-file .env.local --profile app stop worker web
 ```
 
+### Demonstração da fila no Docker
+
+Com Node.js e Docker Compose disponíveis e o Docker em execução:
+
+```bash
+npm run demo:fila
+```
+
+A demo cria um projeto Docker separado com a aplicação, dois workers,
+PostgreSQL e um servidor local que responde no formato da API do Gemini.
+Ela usa credenciais fictícias e roda sem `.env.local`, chave de API ou
+portas publicadas no computador.
+
+- **Duplicata.** Duas requisições simultâneas enviam a mesma mensagem.
+  A saída mostra dois IDs de lote, um trabalho compartilhado, um pedido
+  persistido no PostgreSQL e uma chamada ao simulador.
+- **429 temporário.** O simulador pede uma espera de três segundos na primeira
+  chamada e retorna o pedido na segunda. A saída mostra quando o worker
+  registrou a falha e o reagendamento, o horário previsto e o horário em que
+  a segunda tentativa começou. A demo confirma que o worker respeitou o
+  prazo e que o pedido foi concluído com duas tentativas.
+- **Queda de worker.** A demo para a segunda réplica para saber qual worker
+  vai pegar o trabalho. Quando o simulador recebe a chamada, ele segura a
+  resposta. O Docker encerra o primeiro worker à força e religa o segundo.
+  Para a demo terminar rápido, o verificador encurta para três segundos o
+  prazo da reserva no banco de teste. A saída mostra a segunda réplica
+  reservando o mesmo trabalho após o prazo e concluindo na segunda tentativa.
+- **Falha definitiva e reprocessamento.** O simulador retorna um item fora
+  do cardápio. A demo vê o trabalho na fila de falhas depois de uma tentativa,
+  corrige a resposta simulada e chama o comando de reprocessamento com a chave
+  e o ciclo originais. O mesmo trabalho conclui no segundo ciclo, mantém o
+  histórico da falha e grava um único pedido. Repetir o comando do primeiro
+  ciclo é recusado.
+
+Ao final, a demo remove os próprios contêineres e o volume de teste.
+
 ## Estrutura
 
 ```

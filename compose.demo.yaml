@@ -1,0 +1,73 @@
+x-banco: &banco
+  PGHOST: postgres
+  PGPORT: "5432"
+  PGUSER: extrator
+  PGDATABASE: extrator
+  PGPASSWORD: senha-apenas-demo
+
+x-dependencias: &dependencias
+  postgres:
+    condition: service_healthy
+  simulador:
+    condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: extrator
+      POSTGRES_USER: extrator
+      POSTGRES_PASSWORD: senha-apenas-demo
+    volumes:
+      - dados_demo:/var/lib/postgresql/data
+      - ./supabase/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "extrator", "-d", "extrator"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  simulador:
+    image: node:24-bookworm-slim
+    command: ["node", "/demo/simular-gemini.mjs"]
+    volumes:
+      - ./scripts/demo/simular-gemini.mjs:/demo/simular-gemini.mjs:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3010/estado').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  web:
+    image: extrator-llm-demo-web:local
+    build:
+      context: .
+      target: web
+    environment:
+      <<: *banco
+    depends_on: *dependencias
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  worker:
+    image: extrator-llm-demo-worker:local
+    build:
+      context: .
+      target: worker
+    init: true
+    environment:
+      <<: *banco
+      LLM_PROVIDER: gemini
+      GEMINI_API_KEY: chave-apenas-demo
+      GOOGLE_GEMINI_BASE_URL: http://simulador:3010
+    depends_on: *dependencias
+
+volumes:
+  dados_demo:
+
+networks:
+  default:
+    internal: true

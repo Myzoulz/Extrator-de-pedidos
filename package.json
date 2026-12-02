@@ -12,7 +12,8 @@
     "eval": "vitest run --config vitest.eval.config.mts",
     "worker:uma-vez": "tsx --env-file=.env.local scripts/processar-trabalho.ts",
     "worker:retomar-provedor": "tsx --env-file=.env.local scripts/retomar-provedor.ts",
-    "fila:falhas": "tsx --env-file=.env.local scripts/fila-de-falhas.ts"
+    "fila:falhas": "tsx --env-file=.env.local scripts/fila-de-falhas.ts",
+    "demo:fila": "node scripts/demo/executar.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.134.0",
